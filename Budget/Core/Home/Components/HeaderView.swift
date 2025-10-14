@@ -1,36 +1,82 @@
+//
+//  HeaderView.swift
+//  Budget
+//
+//  Created by Saurabh Dhingra on 07/10/25.
+//
+
+import SwiftUI
+
 struct HeaderView: View {
 
     let height: CGFloat
     let scrollOffset: CGFloat
     let isHorizontal: Bool
-    
-    
 
     var body: some View {
-        VStack {
-            Spacer()
-            VstackToHstackAnimation(isHorizontal : isHorizontal)
-            
-            HStack{
-                Spacer()
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(Color(.darkGray))
-                    .frame(width: 120, height: 10)
-                    .padding()
-                Spacer()
-                
-                   
+        Rectangle()
+            .fill(Color(red: 247 / 255, green: 240 / 255, blue: 220 / 255))
+            .overlay {
+                VStack {
+                    Rectangle()
+                        .fill(
+                            Color(
+                                red: 247 / 255,
+                                green: 240 / 255,
+                                blue: 220 / 255
+                            )
+                        )
+                        .frame(height: 80)
+
+                    VStack(alignment: .leading) {
+
+                        Text("Saurabh Dhingra")
+                            .font(.title)
+
+                        if !isHorizontal {
+                            Text("Expenses Distribution")
+                                .font(.subheadline)
+                        }
+
+                        VstackToHstackAnimation(isHorizontal: isHorizontal)
+                    }.padding(.horizontal)
+
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Spacer()
+
+                            RoundedRectangle(cornerRadius: 5)
+                                .frame(width: 120, height: 10)
+                                .padding()
+
+                            Spacer()
+                        }
+
+                        Text("Recent Activities")
+                            .font(.system(size: 20, weight: .bold))
+                            .padding(.leading)
+                            .padding(.bottom)
+                        
+
+                    }
+                    .background(
+                        UnevenRoundedRectangle(
+                            cornerRadii: .init(
+                                topLeading: 20,
+                                bottomLeading: 0,
+                                bottomTrailing: 0,
+                                topTrailing: 20
+                            )
+                        ).fill(Color(.systemBackground))
+                    )
+                }
             }
-            
-            .background(UnevenRoundedRectangle(cornerRadii: .init(topLeading: 20, bottomLeading: 0, bottomTrailing: 0, topTrailing: 20)).fill(Color(.systemBackground)))
-              
-            
-        }
-        .background(
-            Rectangle()
-                .fill(Color(.gray))
-        ).frame(width: .infinity, height: height)
+            .frame(width: .infinity, height: height)
 
     }
 
+}
+
+#Preview {
+    HeaderView(height: 330, scrollOffset: 0, isHorizontal: false)
 }

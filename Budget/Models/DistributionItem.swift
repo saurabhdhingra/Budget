@@ -1,3 +1,12 @@
+//
+//  DistributionItem.swift
+//  Budget
+//
+//  Created by Saurabh Dhingra on 12/10/25.
+//
+
+import SwiftUI
+
 struct DistributionItem: Identifiable {
     let id = UUID()
     let category: String

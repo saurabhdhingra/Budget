@@ -1,40 +1,47 @@
+//
+//  VstackToHstackAnimation.swift
+//  Budget
+//
+//  Created by Saurabh Dhingra on 07/10/25.
+//
+
+import SwiftUI
+
 struct VstackToHstackAnimation: View {
-    // 2. A state variable to toggle between the two layouts
-    let isHorizontal : Bool
-    
-    // 1. A namespace to identify the views for the animation
+    let isHorizontal: Bool
+
     @Namespace private var shapeNamespace
 
     var body: some View {
         VStack {
-            // 3. An if/else block to switch between the VStack and HStack
             if isHorizontal {
-                // The HORIZONTAL arrangement
-                HStack {
+                HStack (alignment: .center, spacing: 12){
+                   
                     content
+                    
                 }
             } else {
-                // The VERTICAL arrangement
-                VStack {
+                VStack(alignment: .leading, spacing: 8) {
                     content
                 }
             }
         }
-       
+        .background{
+            Rectangle()
+                .fill(Color(red: 247 / 255, green: 240 / 255, blue: 220 / 255))
+        }
     }
-    
+
     // A computed property for the shared subviews to avoid code repetition
     @ViewBuilder
     private var content: some View {
-        // 4. Apply the matchedGeometryEffect to each subview
-        RoundedRectangle(cornerRadius: 15)
-            .fill(Color.blue)
-            .frame(width: 100, height: 100)
-            .matchedGeometryEffect(id: "box1", in: shapeNamespace)
 
-        RoundedRectangle(cornerRadius: 15)
-            .fill(Color.red)
-            .frame(width: 100, height: 100)
-            .matchedGeometryEffect(id: "box2", in: shapeNamespace)
+        Text("$ 956.34")
+            .font(.largeTitle)
+            .fontWeight(.bold)
+            .matchedGeometryEffect(id: "title", in: shapeNamespace)
+
+        PillDistributionView(data: expenseDistribution, showList: !isHorizontal)
+            .matchedGeometryEffect(id: "distribution", in: shapeNamespace)
     }
 }
