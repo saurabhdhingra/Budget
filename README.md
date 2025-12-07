@@ -1,12 +1,14 @@
-# Budget Expense Tracker (In progress)
+# Budget (Expense Tracker - In progress)
 
 ## Overview
 
-The Phoenix Expense Tracker is a modern, high-performance iOS application designed for effortless personal financial management. Built entirely with SwiftUI, the application provides a smooth, intuitive user experience focused on real-time data visualization and fluid interaction.
+Budget is a modern, high-performance iOS application designed for effortless personal financial management. Built entirely with SwiftUI, the application provides a smooth, intuitive user experience focused on real-time data visualization and fluid interaction.
 
 Beyond standard expense logging, Phoenix leverages cutting-edge iOS frameworks to deliver a unique and visually stunning interface, including custom rendering effects powered by Metal shaders and dynamic, looping stack animations that make interacting with your financial data engaging and informative. All data is securely synchronized via a dedicated RESTful backend, ensuring your records are always up-to-date across devices.
 
-[Demo video](https://x.com/i/status/1978085268092588068)
+[Demo video - Features](https://x.com/i/status/1978085268092588068)
+
+[Demo video - Metal Shaders](https://x.com/saurabhdhingraa/status/1974065492005650741/video/1)
 
 ## Key Technologies and Architecture
 
