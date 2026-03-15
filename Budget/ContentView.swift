@@ -9,12 +9,18 @@
 import SwiftUI
 
 struct ContentView: View {
+    @ObservedObject var authService = AuthService.shared
     @State private var isActive = false
 
     var body: some View {
         // Use an if/else statement to show the correct view
         if isActive {
-            BudgetTabView()
+            if authService.isAuthenticated {
+                BudgetTabView()
+            }else {
+                AuthView()
+            }
+           
         } else {
             SplashView()
                 .task {

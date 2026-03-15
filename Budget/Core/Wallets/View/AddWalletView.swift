@@ -10,10 +10,12 @@ import SwiftUI
 // MARK: - 2. ADD WALLET VIEW
 struct AddWalletView: View {
     @Environment(\.dismiss) var dismiss
+    @StateObject private var viewModel = AddWalletViewModel()
 
     // MARK: - Input State
     @State private var selectedType: CardType = .debit
     @State private var walletName: String = "New Wallet"
+    @State private var initialBalance: String = "0"
     @State private var cardNumber: String = ""
     @State private var expiryDate: String = ""
     @State private var bankName: String = ""
@@ -42,7 +44,6 @@ struct AddWalletView: View {
 
                 // MARK: Form Inputs
                 Form {
-                    // 1. Wallet Type Picker
                     Section {
                         Picker("Type", selection: $selectedType) {
                             ForEach(CardType.allCases) { type in
@@ -54,31 +55,39 @@ struct AddWalletView: View {
                             }
                         }
                         .pickerStyle(.segmented)
-                        .listRowBackground(Color.clear) // Use clear for a clean segmented look
+                        .listRowBackground(Color.clear)
                     }
                     
-                    // 2. Wallet Name (Always required)
-                    Section("Wallet Name") {
+                    Section("Wallet Name & Balance") {
                         TextField("e.g., Travel Card, Main Cash", text: $walletName)
+                        HStack {
+                            Text("Initial Balance: ₹")
+                            TextField("0.00", text: $initialBalance)
+                                .keyboardType(.decimalPad)
+                        }
                     }
                     
-                    // 3. Card Details (Conditional)
                     if isCardType {
                         CardDetailsSection
                     }
                     
-                    // 4. Color Picker
                     ColorSelectionSection
                     
-                    // 5. Action Button
-                    Button("Save Wallet") {
-                        saveWallet()
+                    Section {
+                        if viewModel.isLoading {
+                            ProgressView()
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            Button("Save Wallet") {
+                                saveWallet()
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .disabled(!isFormValid)
+                        }
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 5)
-                    .listRowBackground(Color.blue)
+                    .listRowBackground(isFormValid ? Color.blue : Color.gray.opacity(0.5))
                     .foregroundColor(.white)
-                    .disabled(!isFormValid)
                 }
             }
             .navigationTitle("Add New Wallet")
@@ -88,6 +97,21 @@ struct AddWalletView: View {
                     Button("Cancel") {
                         dismiss()
                     }
+                }
+            }
+            .onChange(of: viewModel.isSaved) { isSaved in
+                if isSaved {
+                    dismiss()
+                }
+            }
+            .alert("Error", isPresented: Binding(
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                if let error = viewModel.errorMessage {
+                    Text(error)
                 }
             }
         }
@@ -144,15 +168,21 @@ struct AddWalletView: View {
                     Button {
                         cardCompany = company
                     } label: {
-                        HStack{
+                        HStack(spacing: 8) {
                             Image(company.icon)
-                              .frame(width: 40, height: 40)
-            
-                            Text(company.rawValue)
-                        }
-                        
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 30, height: 30)
                             
+                            Text(company.rawValue)
+                                .font(.caption)
+                                .fontWeight(cardCompany == company ? .bold : .regular)
+                        }
+                        .padding(8)
+                        .background(cardCompany == company ? Color.blue.opacity(0.1) : Color.clear)
+                        .cornerRadius(8)
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(.vertical, 5)
@@ -167,23 +197,24 @@ struct AddWalletView: View {
         if selectedType == .cash {
             return true
         }
-        // For Debit/Credit, ensure key fields are filled
         return !cardNumber.isEmpty && !expiryDate.isEmpty && !bankName.isEmpty && !holderName.isEmpty
     }
 
     private func saveWallet() {
-        // Here you would finalize the WalletModel based on the inputs
-        let newWallet = WalletModel(
-            type: selectedType,
-            cardNo: isCardType ? cardNumber : nil,
-            expDate: isCardType ? expiryDate : nil,
-            bank: isCardType ? bankName : nil,
-            company: isCardType ? cardCompany : nil,
-            color: selectedColor,
-        )
+        let balance = Double(initialBalance) ?? 0.0
         
-        print("Saving new wallet: \(newWallet)")
-        dismiss()
+        Task {
+            await viewModel.saveWallet(
+                name: walletName,
+                balance: balance,
+                type: selectedType,
+                cardNo: isCardType ? cardNumber : nil,
+                expDate: isCardType ? expiryDate : nil,
+                bank: isCardType ? bankName : nil,
+                company: isCardType ? cardCompany : nil,
+                color: selectedColor
+            )
+        }
     }
 }
 

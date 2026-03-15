@@ -23,11 +23,11 @@ struct BudgetTabView: View {
             
             InsightsView()
                 .tabItem {
-                    Image(systemName : selectedTab == 0 ? "chart.bar.fill" : "chart.bar")
-                        .environment(\.symbolVariants, selectedTab == 0 ? .fill : .none)
+                    Image(systemName : selectedTab == 1 ? "chart.bar.fill" : "chart.bar")
+                        .environment(\.symbolVariants, selectedTab == 1 ? .fill : .none)
                 }
-                .onAppear { selectedTab = 0}
-                .tag(0)
+                .onAppear { selectedTab = 1}
+                .tag(1)
             
             Text("")
                 .tabItem {

@@ -8,18 +8,21 @@
 import SwiftUI
 
 struct TransactionView: View {
+    let expense: Expense
+    
     var body: some View {
         HStack {
-            Image(systemName: "indianrupeesign.ring")
+            Image(systemName: expense.category.icon)
                 .font(.title)
+                .frame(width: 40)
             VStack(alignment: .leading) {
-                Text("Groceries")
+                Text(expense.description)
                     .font(.system(size: 20, weight: .semibold))
-                Text("Today")
+                Text(expense.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption)
             }
             Spacer()
-            Text("₹ 100")
+            Text("₹ \(expense.amount.formatted())")
         }
         .padding(.vertical, 6)
     }

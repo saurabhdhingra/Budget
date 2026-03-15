@@ -9,7 +9,8 @@ import Foundation
 
 import Combine
 
-class LoginViewModel: ObservableObject {
+class AuthViewModel: ObservableObject {
+    @Published var name: String = ""
     @Published var email: String = ""
     @Published var password: String = ""
 
@@ -18,7 +19,16 @@ class LoginViewModel: ObservableObject {
     func login() async throws {
         try await AuthService.shared.login(
             email: email,
-            password: password,
+            password: password
+        )
+    }
+    
+    @MainActor
+    func register() async throws {
+        try await AuthService.shared.register(
+            name: name,
+            email: email,
+            password: password
         )
     }
 }

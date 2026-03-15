@@ -9,9 +9,10 @@
 import SwiftUI
 
 struct ProfileView: View {
-    // MARK: - Mock User State
-    @State private var currentUserName: String = "Alex Johnson"
-    @State private var currentUserEmail: String = "alex.j@example.com"
+    // MARK: - User State
+    @State private var currentUserName: String = ""
+    @State private var currentUserEmail: String = ""
+    @State private var isLoading: Bool = true
     @State private var newPassword: String = ""
     @State private var confirmPassword: String = ""
 
@@ -19,8 +20,9 @@ struct ProfileView: View {
     @State private var isAccountExpanded: Bool = false
     @State private var isPasswordExpanded: Bool = false
     @State private var isShowingPrivacyPolicy: Bool = false
+    @State private var showingLogoutAlert: Bool = false
 
-    // MARK: - Theme State (Requirement 3)
+    // MARK: - Theme State
     @AppStorage("followSystemTheme") private var followSystemTheme: Bool = true
     @AppStorage("isDarkMode") private var isDarkMode: Bool = false
 
@@ -29,31 +31,39 @@ struct ProfileView: View {
             List {
                 // MARK: 1. Account Options (Name and Email)
                 Section("Account Details") {
-                    DisclosureGroup("Update Profile", isExpanded: $isAccountExpanded) {
-                        VStack(alignment: .leading, spacing: 15) {
-                            Text("Current Name: **\(currentUserName)**")
-                            TextField("New Name", text: $currentUserName)
-                                .textFieldStyle(.roundedBorder)
-
-                            Text("Current Email: **\(currentUserEmail)**")
-                            TextField("New Email", text: $currentUserEmail)
-                                .textFieldStyle(.roundedBorder)
-                                .keyboardType(.emailAddress)
-
-                            Button("Save Account Changes") {
-                                // Logic to save name/email changes
-                                print("Account changes saved.")
-                                isAccountExpanded = false
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .background(Color.accentColor)
-                            .foregroundColor(.white)
-                            .cornerRadius(8)
+                    if isLoading {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                            Spacer()
                         }
-                        .padding(.top, 5)
+                    } else {
+                        DisclosureGroup("Update Profile", isExpanded: $isAccountExpanded) {
+                            VStack(alignment: .leading, spacing: 15) {
+                                Text("Current Name: **\(currentUserName)**")
+                                TextField("New Name", text: $currentUserName)
+                                    .textFieldStyle(.roundedBorder)
+
+                                Text("Current Email: **\(currentUserEmail)**")
+                                TextField("New Email", text: $currentUserEmail)
+                                    .textFieldStyle(.roundedBorder)
+                                    .keyboardType(.emailAddress)
+
+                                Button("Save Account Changes") {
+                                    // TODO: Implement save profile API
+                                    print("Account changes saved.")
+                                    isAccountExpanded = false
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(Color.accentColor)
+                                .foregroundColor(.white)
+                                .cornerRadius(8)
+                            }
+                            .padding(.top, 5)
+                        }
+                        .foregroundColor(.primary)
                     }
-                    .foregroundColor(.primary) // Ensure DisclosureGroup label color is readable
                 }
 
                 // MARK: 2. Change Password
@@ -66,7 +76,7 @@ struct ProfileView: View {
                                 .textFieldStyle(.roundedBorder)
 
                             Button("Update Password") {
-                                // Logic to validate and change password
+                                // TODO: Implement change password API
                                 print("Password updated.")
                                 newPassword = ""
                                 confirmPassword = ""
@@ -87,13 +97,11 @@ struct ProfileView: View {
                 Section("Theme Settings") {
                     Toggle("Follow System Theme", isOn: $followSystemTheme)
                         .onChange(of: followSystemTheme) { oldValue, newValue in
-                            // If switching back to system theme, apply it immediately.
                             if newValue {
                                 applyTheme()
                             }
                         }
 
-                    // This toggle is disabled when 'Follow System Theme' is true.
                     Toggle("Dark Mode", isOn: $isDarkMode)
                         .disabled(followSystemTheme)
                         .opacity(followSystemTheme ? 0.5 : 1.0)
@@ -113,8 +121,7 @@ struct ProfileView: View {
                 // MARK: 5. Log Out
                 Section {
                     Button("Log Out") {
-                        // Implement actual log out functionality here
-                        print("User logged out.")
+                        showingLogoutAlert = true
                     }
                     .foregroundColor(.red)
                 }
@@ -124,25 +131,55 @@ struct ProfileView: View {
             .sheet(isPresented: $isShowingPrivacyPolicy) {
                 PrivacyPolicyView()
             }
+            .alert("Log Out", isPresented: $showingLogoutAlert) {
+                Button("Cancel", role: .cancel) { }
+                Button("Log Out", role: .destructive) {
+                    AuthService.shared.logout()
+                }
+            } message: {
+                Text("Are you sure you want to log out?")
+            }
         }
-        // Apply the initial theme settings on load
+        .task {
+            await fetchUserProfile()
+        }
         .onAppear {
             applyTheme()
         }
+        .preferredColorScheme(colorScheme)
     }
 
-    // Function to apply the theme based on state
-    private func applyTheme() {
-        // In a real app, this function would update the global environment
-        // or appearance settings of the window.
+    private var colorScheme: ColorScheme? {
         if followSystemTheme {
-            print("Theme: Following System")
-        } else if isDarkMode {
-            print("Theme: Dark Mode Selected")
-        } else {
-            print("Theme: Light Mode Selected")
+            return nil // Follow system
         }
+        return isDarkMode ? .dark : .light
     }
+
+    private func applyTheme() {
+        // The preferredColorScheme modifier handles the actual theme change
+        // This is just for any additional logic needed
+    }
+
+    private func fetchUserProfile() async {
+        isLoading = true
+        do {
+            let endpoint = "http://localhost:8080/me"
+            let request = try await AuthService.shared.createAuthorizedRequest(endpoint: endpoint, method: "GET")
+            let profile: UserProfile = try await AuthService.shared.executeRequest(request: request)
+            currentUserName = profile.name
+            currentUserEmail = profile.email
+        } catch {
+            print("Failed to fetch profile: \(error)")
+        }
+        isLoading = false
+    }
+}
+
+struct UserProfile: Codable {
+    let id: Int
+    let name: String
+    let email: String
 }
 
 // MARK: - Privacy Policy Sheet View (Requirement 4)

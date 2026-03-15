@@ -9,6 +9,8 @@ import SwiftUI
 
 struct VstackToHstackAnimation: View {
     let isHorizontal: Bool
+    let balance: Double
+    let distributions: [DistributionItem]
 
     @Namespace private var shapeNamespace
 
@@ -36,12 +38,12 @@ struct VstackToHstackAnimation: View {
     @ViewBuilder
     private var content: some View {
 
-        Text("$ 956.34")
+        Text("₹ \(balance.formatted())")
             .font(.largeTitle)
             .fontWeight(.bold)
             .matchedGeometryEffect(id: "title", in: shapeNamespace)
 
-        PillDistributionView(data: expenseDistribution, showList: !isHorizontal)
+        PillDistributionView(data: distributions, showList: !isHorizontal)
             .matchedGeometryEffect(id: "distribution", in: shapeNamespace)
     }
 }

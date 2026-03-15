@@ -8,7 +8,9 @@
 import SwiftUI
 
 struct HeaderView: View {
-
+    let name: String
+    let balance: Double
+    let distributions: [DistributionItem]
     let height: CGFloat
     let scrollOffset: CGFloat
     let isHorizontal: Bool
@@ -30,7 +32,7 @@ struct HeaderView: View {
 
                     VStack(alignment: .leading) {
 
-                        Text("Saurabh Dhingra")
+                        Text(name)
                             .font(.title)
 
                         if !isHorizontal {
@@ -38,7 +40,11 @@ struct HeaderView: View {
                                 .font(.subheadline)
                         }
 
-                        VstackToHstackAnimation(isHorizontal: isHorizontal)
+                        VstackToHstackAnimation(
+                            isHorizontal: isHorizontal,
+                            balance: balance,
+                            distributions: distributions
+                        )
                     }.padding(.horizontal)
 
                     VStack(alignment: .leading) {
@@ -71,12 +77,12 @@ struct HeaderView: View {
                     )
                 }
             }
-            .frame(width: .infinity, height: height)
+            .frame(height: height)
 
     }
 
 }
 
 #Preview {
-    HeaderView(height: 330, scrollOffset: 0, isHorizontal: false)
+    HeaderView(name: "Test User", balance: 1234.56, distributions: [], height: 330, scrollOffset: 0, isHorizontal: false)
 }

@@ -5,11 +5,11 @@
 //  Created by Saurabh Dhingra on 14/10/25.
 //
 import SwiftUI
-import 
+
 
 struct LoopingCard: View {
     let wallet: WalletModel
-    let animation: NamespacedViewRepresentable.Animation
+    let animation: Namespace.ID
 
     var body: some View {
         RoundedRectangle(cornerRadius: 35)

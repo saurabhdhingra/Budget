@@ -9,243 +9,199 @@ import Charts
 import SwiftUI
 
 struct InsightsView: View {
-    @State private var intervalExpenses: [IntervalExpenses] = monthlyExpenses
+    @StateObject private var viewModel = InsightsViewModel()
     @State private var isAnimated: Bool = false
-    @State private var rawSelectedDate: Date?
-    @State private var selectedFrequency: DataFrequency = .monthly
-
-    let formatter = NumberFormatter()
+    @State private var rawSelectedLabel: String?
 
     // State for Disclosure Groups
     @State private var isWalletsExpanded: Bool = false
     @State private var isCategoriesExpanded: Bool = false
 
-    // State for Selection (using nil for no selection/all)
-    @State private var selectedWallet: WalletModel?
-    @State private var selectedCategory: TransactionCategory?
-
-    var selectedInterval: IntervalExpenses? {
-        guard rawSelectedDate != nil else { return nil }
-
-        return monthlyExpenses.first(where: {
-            Calendar.current.isDate(
-                $0.date,
-                equalTo: rawSelectedDate!,
-                toGranularity: .month
-            )
-        })
-
+    var selectedPoint: BarChartDataPoint? {
+        guard let label = rawSelectedLabel else { return nil }
+        return viewModel.chartData.first(where: { $0.label == label })
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView{
-                VStack(alignment: .leading) {
-                    Picker("Frequency", selection: $selectedFrequency) {
-                        // Loop through the DataFrequency enum to create segments
-                        ForEach(DataFrequency.allCases) { frequency in
-                            Text(frequency.title)
-                                .tag(frequency)  // Use .tag() to match the Text to the enum value
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Picker("Frequency", selection: $viewModel.selectedInterval) {
+                        ForEach(AnalyticsInterval.allCases, id: \.self) { interval in
+                            Text(interval.rawValue.capitalized)
+                                .tag(interval)
                         }
                     }
                     .pickerStyle(.segmented)
+                    .onChange(of: viewModel.selectedInterval) { _ in
+                        viewModel.filtersDidChange()
+                    }
                     
-                    Chart {
-                        if let selectedInterval {
-                            RuleMark(
-                                x: .value(
-                                    "Selected Month",
-                                    selectedInterval.date,
-                                    unit: .month
-                                )
-                            )
-                            .foregroundStyle(.secondary.opacity(0.3))
-                            .annotation(
-                                position: .top,
-                                overflowResolution: .init(
-                                    x: .fit(to: .chart),
-                                    y: .disabled
-                                )
-                            ) {
-                                VStack {
-                                    Text(
-                                        selectedInterval.date,
-                                        format: .dateTime.month(.wide)
-                                    )
-                                    .bold()
-                                    
-                                    Text(
-                                        "\(formatter.string(from: NSNumber(value: selectedInterval.value)) ?? "1000")"
-                                    )
-                                    .font(.title3.bold())
-                                }
-                                .foregroundStyle(.white)
-                                .padding(12)
-                                .frame(width: 120)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 10).fill(
-                                        Color.pink.gradient
-                                    )
-                                )
-                            }
+                    if viewModel.isLoading && viewModel.chartData.isEmpty {
+                        ProgressView()
+                            .frame(height: 250)
+                            .frame(maxWidth: .infinity)
+                    } else if viewModel.chartData.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "chart.bar.xaxis")
+                                .font(.largeTitle)
+                            Text("No data for this period")
+                                .foregroundColor(.secondary)
                         }
-                        ForEach(intervalExpenses) { interval in
-                            BarMark(
-                                x: .value("Month", interval.date, unit: .month),
-                                y: .value(
-                                    "Expenses",
-                                    interval.isAnimated ? interval.value : 0
-                                )
-                            )
-                            .clipShape(.rect(cornerRadius: 12))
-                            .foregroundStyle(.red.gradient)
-                            .opacity(
-                                interval.isAnimated
-                                && (rawSelectedDate == nil
-                                    || selectedInterval?.date == interval.date)
-                                ? 1 : (interval.isAnimated ? 0.3 : 0)
-                            )
-                        }
-                        
+                        .frame(height: 250)
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        BarChart
                     }
-                    .frame(height: 250)
-                    .chartXAxis {
-                        AxisMarks(values: .automatic) { _ in
-                            AxisValueLabel()
-                        }
-                    }
-                    .chartYAxis {
-                        AxisMarks(values: .automatic) { value in
-                            // Only show the label, but suppress the grid line.
-                            AxisValueLabel(
-                                String(
-                                    format: "%.0fk",
-                                    value.as(Double.self)! / 1000
-                                )
-                            )
-                            
-                            // Explicitly NOT adding AxisGridLine()
-                        }
-                    }
-                    .chartXSelection(value: $rawSelectedDate.animation(.easeInOut))
-                    .padding()
-                    .background(.background, in: .rect(cornerRadius: 10))
                     
                     DisclosureGroup(isExpanded: $isWalletsExpanded) {
                         WalletSelectionList
                     } label: {
                         FilterHeader(
                             title: "Wallet Used",
-                            selectionName: selectedWallet?.cardNo ?? "All Wallets",
-                            color: selectedWallet?.actualColor ?? .secondary
+                            selectionName: viewModel.wallets.first(where: { "\($0.id)" == viewModel.selectedWalletId })?.name ?? "All Wallets",
+                            color: viewModel.selectedWalletId == nil ? .secondary : .blue
                         )
                     }
                     .padding(.horizontal)
                     
-                    
-                    
-                    // MARK: Category Selection Disclosure Group
                     DisclosureGroup(isExpanded: $isCategoriesExpanded) {
                         CategorySelectionList
                     } label: {
                         FilterHeader(
                             title: "Category",
-                            selectionName: selectedCategory?.name
-                            ?? "All Categories",
-                            iconName: selectedCategory?.icon
-                            ?? "square.stack.3d.down.right.fill"
+                            selectionName: viewModel.selectedCategory ?? "All Categories",
+                            iconName: "square.stack.3d.down.right.fill"
                         )
                     }.padding(.horizontal)
                     
                     Divider()
                         .padding(.horizontal)
-                        .padding(.vertical, 5)
                     
-                    Text("Large Transactions")
+                    Text("Top Transactions")
                         .font(.title3.bold())
+                        .padding(.horizontal)
                     
                     LazyVStack {
-                        ForEach(1...5, id: \.self) { index in
-                            TransactionView()
+                        if viewModel.topTransactions.isEmpty {
+                            Text("No transactions found")
+                                .foregroundColor(.secondary)
+                                .padding()
+                        } else {
+                            ForEach(viewModel.topTransactions) { expense in
+                                TransactionView(expense: expense)
+                                    .padding(.horizontal, 16)
+                            }
                         }
                     }
                 }
                 .navigationTitle("Insights")
-                .padding()
-                .onAppear(perform: animateChart)
+                .padding(.vertical)
             }
-        }
-    }
-
-    private func animateChart() {
-        guard !isAnimated else { return }
-        isAnimated = true
-
-        $intervalExpenses.enumerated().forEach { index, element in
-            let delay = Double(index) * 0.05
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                withAnimation(.smooth) {
-                    element.wrappedValue.isAnimated = true
+            .task {
+                await viewModel.loadInsights()
+            }
+            .alert("Error", isPresented: Binding(
+                get: { viewModel.errorMessage != nil },
+                set: { if !$0 { viewModel.errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                if let error = viewModel.errorMessage {
+                    Text(error)
                 }
             }
         }
     }
+    
+    @ViewBuilder
+    var BarChart: some View {
+        Chart {
+            if let selectedPoint {
+                RuleMark(
+                    x: .value("Selected", selectedPoint.label)
+                )
+                .foregroundStyle(.secondary.opacity(0.3))
+                .annotation(position: .top) {
+                    VStack {
+                        Text(selectedPoint.label)
+                            .bold()
+                        Text("₹ \(selectedPoint.amount.formatted())")
+                            .font(.title3.bold())
+                    }
+                    .foregroundStyle(.white)
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.pink.gradient))
+                }
+            }
+            
+            ForEach(viewModel.chartData) { point in
+                BarMark(
+                    x: .value("Period", point.label),
+                    y: .value("Expenses", point.amount)
+                )
+                .clipShape(.rect(cornerRadius: 8))
+                .foregroundStyle(.pink.gradient)
+                .opacity(rawSelectedLabel == nil || rawSelectedLabel == point.label ? 1 : 0.3)
+            }
+        }
+        .frame(height: 250)
+        .chartXSelection(value: $rawSelectedLabel)
+        .padding()
+        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+        .padding(.horizontal)
+    }
 
-    // MARK: Wallet Selection List View
     @ViewBuilder
     var WalletSelectionList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Option to select ALL
             SelectionRow(
                 name: "All Wallets",
-                isSelected: selectedWallet == nil,
+                isSelected: viewModel.selectedWalletId == nil,
                 color: .secondary
             ) {
-                selectedWallet = nil
+                viewModel.selectedWalletId = nil
+                viewModel.filtersDidChange()
             }
 
-            // List of Wallets
-            ForEach(wallets) { wallet in
+            ForEach(viewModel.wallets) { wallet in
                 SelectionRow(
-                    name: wallet.cardNo,
-                    isSelected: selectedWallet == wallet,
-                    color: wallet.actualColor
+                    name: wallet.name,
+                    isSelected: viewModel.selectedWalletId == wallet.id,
+                    color: .blue
                 ) {
-                    selectedWallet = wallet
+                    viewModel.selectedWalletId = wallet.id
+                    viewModel.filtersDidChange()
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .transition(.opacity)
     }
 
-    // MARK: Category Selection List View
     @ViewBuilder
     var CategorySelectionList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Option to select ALL
             SelectionRow(
                 name: "All Categories",
-                isSelected: selectedCategory == nil,
+                isSelected: viewModel.selectedCategory == nil,
                 iconName: "square.stack.3d.down.right.fill"
             ) {
-                selectedCategory = nil
+                viewModel.selectedCategory = nil
+                viewModel.filtersDidChange()
             }
 
-            // List of Categories
-            ForEach(TransactionCategory.allCases, id: \.self) { category in
+            ForEach(TransactionCategory.allCases) { category in
                 SelectionRow(
                     name: category.name,
-                    isSelected: selectedCategory == category,
+                    isSelected: viewModel.selectedCategory == category.rawValue,
                     iconName: category.icon
                 ) {
-                    selectedCategory = category
+                    viewModel.selectedCategory = category.rawValue
+                    viewModel.filtersDidChange()
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .transition(.opacity)
     }
 }
 

@@ -14,10 +14,8 @@ struct LoopingStack<Content: View>: View {
     @State private var rotation: Int = 0
     
     var body: some View {
-        // Group(subviews: content) is a key feature that allows collecting and manipulating
-        // the subviews passed into the LoopingStack's content closure.
+        // This is the key area: Group(subviews: content) collects the views from the ForEach.
         Group(subviews: content) { collection in
-            // The rotateFromLeft extension (defined below) is crucial here.
             let collection = collection.rotateFromLeft(by: rotation)
             let count = collection.count
             
@@ -53,7 +51,6 @@ fileprivate struct LoopingStackCardView<Content: View>: View {
         let extraOffset = min(CGFloat(index) * 20, CGFloat(visibleCardsCount) * 20)
         let scale = 1 - min(CGFloat(index) * 0.07, CGFloat(index) * 0.07)
         
-        // Rotation effect based on drag gesture
         let rotationDegree: CGFloat = -30
         let rotation = max(min(-offset / viewSize.width, 1), 0) * rotationDegree
         
@@ -111,7 +108,7 @@ fileprivate struct LoopingStackCardView<Content: View>: View {
 
 // MARK: - Helper Extensions (Essential for LoopingStack functionality)
 
-// Extends the view collection provided by Group(subviews:) to allow rotation
+// 1. Extends the view collection provided by Group(subviews:) to allow rotation
 extension SubviewsCollection {
     
     func rotateFromLeft(by: Int) -> [SubviewsCollection.Element] {
@@ -123,15 +120,14 @@ extension SubviewsCollection {
     }
 }
 
-// Helper to find the index of a view within the SubviewsCollection array
+// 2. Helper to find the index of a view within the SubviewsCollection array
 extension [SubviewsCollection.Element] {
     func index(_ item: SubviewsCollection.Element) -> Int {
         firstIndex(where: { $0.id == item.id }) ?? 0
     }
 }
 
-// Placeholder extension for onGeometryChange (Custom Geometry Reader for size)
-// This pattern avoids the generic type inference issue
+// 3. Custom Geometry Reader for size (Required because the default GeometryReader can cause issues inside custom containers)
 extension View {
     func onGeometryChange<T: Equatable>(for type: T.Type, of value: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
         self.background(

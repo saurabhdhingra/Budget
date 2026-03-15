@@ -9,7 +9,7 @@ import Foundation
 import SwiftUI
 
 struct WalletsView: View {
-
+    @StateObject private var viewModel = WalletsViewModel()
     // MARK: Animation Properties
     @Namespace var animation
     @State var selectedCard: WalletModel?
@@ -17,14 +17,28 @@ struct WalletsView: View {
     @State var showDetailContent: Bool = false
     @State var showExpenses: Bool = false
     @State var addWallet: Bool = false
+    @State private var showAddWalletSheet = false
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .center) {
-                CardsLoopingView()
-                    .padding(.top, 50)
-                    .padding(.horizontal, 33)
-                    .opacity(showDetails ? 0 : 1.0)
+                if viewModel.isLoading && viewModel.wallets.isEmpty {
+                    ProgressView()
+                } else if viewModel.wallets.isEmpty {
+                    Text("No wallets found")
+                        .foregroundColor(.secondary)
+                } else {
+                    CardsLoopingView
+                        .padding(.top, 50)
+                        .padding(.horizontal, 33)
+                        .opacity(showDetails ? 0 : 1.0)
+                }
+            }
+            .task {
+                await viewModel.fetchWallets()
+            }
+            .sheet(isPresented: $showAddWalletSheet) {
+                AddWalletView()
             }
             .background {
                 Rectangle()
@@ -42,7 +56,7 @@ struct WalletsView: View {
                     ? nil
                     : ToolbarItem(placement: .navigationBarTrailing) {
                         Button(action: {
-
+                            showAddWalletSheet = true
                         }) {
                             Image(systemName: "plus")
                         }
@@ -53,55 +67,35 @@ struct WalletsView: View {
 
     // MARK: Cards Scrollview
     @ViewBuilder
-        func CardsLoopingView() -> some View {
-            GeometryReader { proxy in
-                let size = proxy.size
-                LoopingStack {
-                    
-                    ForEach(wallets) { wallet in
-                        if selectedCard == wallet && showDetails {
-                            Rectangle()
-                                .fill(.clear)
-                                .frame(width: size.width, height: size.height)
-                        } else {
-                            RoundedRectangle(cornerRadius: 35)
-                                // FIX 2: Use the correct property name 'color' instead of 'actualColor'
-                                .fill(wallet.color)
-                                
-                                .overlay {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        // Use 'cardNo' only for Card types
-                                        if wallet.type != .cash {
-                                            Text(wallet.cardNo ?? "")
-                                            Text(wallet.expDate ?? "")
-                                        } else {
-                                            Text(wallet.name) // Display name for cash
-                                            Text("CASH")
-                                        }
-                                    }  .rotationEffect(.init(degrees: -90))
+    var CardsLoopingView: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            LoopingStack {
+                ForEach(viewModel.wallets) { wallet in
+                    if selectedCard?.id == wallet.id && showDetails {
+                        Rectangle()
+                            .fill(.clear)
+                            .frame(width: size.width, height: size.height)
+                    } else {
+                        LoopingCard(wallet: wallet, animation: animation)
+                            .onTapGesture {
+                                withAnimation(
+                                    .interactiveSpring(
+                                        response: 0.7,
+                                        dampingFraction: 0.8,
+                                        blendDuration: 0.8
+                                    )
+                                ) {
+                                    selectedCard = wallet
+                                    showDetails = true
                                 }
-                                .matchedGeometryEffect(id: wallet.id, in: animation)
-                                .frame(width: 300, height: 500)
-                                .clipShape(.rect(cornerRadius: 30))
-                                .padding(5)
-                                .onTapGesture {
-
-                                    withAnimation(
-                                        .interactiveSpring(
-                                            response: 0.7,
-                                            dampingFraction: 0.8,
-                                            blendDuration: 0.8
-                                        )
-                                    ) {
-                                        selectedCard = wallet
-                                        showDetails = true
-                                    }
-                                }
-                        }
+                            }
                     }
                 }
             }
         }
+    }
+
     @ViewBuilder
     func DetailView(wallet: WalletModel) -> some View {
         VStack {
@@ -151,6 +145,9 @@ struct WalletsView: View {
                 showExpenses = true
             }
         }
+        .task {
+            await viewModel.fetchExpenses(forWalletId: wallet.id)
+        }
     }
 
     @ViewBuilder
@@ -159,11 +156,44 @@ struct WalletsView: View {
             let size = proxy.size
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 20) {
-                    ForEach(expenses) { expense in
-                        ExpenseCardView(expense: expense)
+                VStack(spacing: 12) {
+                    if viewModel.isLoadingExpenses {
+                        ProgressView()
+                            .padding()
+                    } else if viewModel.walletExpenses.isEmpty {
+                        Text("No transactions for this wallet")
+                            .foregroundColor(.secondary)
+                            .padding()
+                    } else {
+                        ForEach(viewModel.walletExpenses) { expense in
+                            HStack {
+                                Image(systemName: expense.category.icon)
+                                    .foregroundColor(.blue)
+                                    .frame(width: 32, height: 32)
+                                    .background(Color.blue.opacity(0.1))
+                                    .clipShape(Circle())
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(expense.description)
+                                        .font(.subheadline)
+                                        .fontWeight(.medium)
+                                    Text(expense.category.name)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+
+                                Spacer()
+
+                                Text("₹\(expense.amount, specifier: "%.0f")")
+                                    .font(.subheadline)
+                                    .fontWeight(.semibold)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                        }
                     }
                 }
+                .padding(.vertical, 12)
             }
             .frame(width: size.width, height: size.height)
             .background {
@@ -178,93 +208,6 @@ struct WalletsView: View {
     }
 }
 
-struct ExpenseCardView: View {
-    var expense: Expense
-    @State var showView: Bool = false
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: expense.category.icon)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 45, height: 45)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(expense.sentTo)
-                    .fontWeight(.bold)
-                Text(expense.category.name)
-                    .font(.caption)
-                    .foregroundStyle(.gray)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("₹ \(expense.amount)")
-                    .fontWeight(.bold)
-                Text(expense.date.formatted(date: .numeric, time: .omitted))
-                    .font(.caption)
-                    .foregroundStyle(.gray)
-            }
-        }
-        .opacity(showView ? 1 : 0)
-        .offset(y: showView ? 0 : 20)
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                withAnimation(
-                    .easeInOut(duration: 0.3).delay(
-                        Double(getIndex() ?? 20) * 0.1
-                    )
-                ) {
-                    showView = true
-                }
-            }
-        }
-    }
-
-    func getIndex() -> Int? {
-        let index =
-            expenses.firstIndex { C1 in
-                return C1.id == expense.id
-            } ?? 0
-
-        return index < 20 ? index : 20
-    }
-}
-
 #Preview {
     WalletsView()
 }
-
-let expenses: [Expense] = [
-    .init(
-        id: "001",
-        amount: 10.0,
-        sentTo: "Gagan",
-        category: .rent,
-        walletId: "001",
-        date: Date()
-    ),
-    .init(
-        id: "002",
-        amount: 20.0,
-        sentTo: "Sejal",
-        category: .investment,
-        walletId: "002",
-        date: Date()
-    ),
-    .init(
-        id: "003",
-        amount: 40.0,
-        sentTo: "Amrish",
-        category: .groceries,
-        walletId: "003",
-        date: Date()
-    ),
-    .init(
-        id: "004",
-        amount: 80.0,
-        sentTo: "Yash",
-        category: .miscellaneous,
-        walletId: "004",
-        date: Date()
-    ),
-]
