@@ -27,6 +27,12 @@ private struct SurfaceCardModifier: ViewModifier {
         content
             .background(DesignTokens.Colors.surface, in: shape)
             .clipShape(shape)
+            // Subtle neumorphic depth — a soft paired shadow lifts the card off
+            // the plane without borders or glows, keeping the flat palette intact.
+            .shadow(color: DesignTokens.Neumorphic.darkShadow,
+                    radius: DesignTokens.Neumorphic.radius, x: 0, y: DesignTokens.Neumorphic.offset)
+            .shadow(color: DesignTokens.Neumorphic.lightShadow,
+                    radius: DesignTokens.Neumorphic.radius, x: 0, y: -DesignTokens.Neumorphic.offset)
     }
 }
 

@@ -10,6 +10,13 @@ Beyond standard expense logging, Phoenix leverages cutting-edge iOS frameworks t
 
 [Demo video - Metal Shaders](https://x.com/saurabhdhingraa/status/1974065492005650741/video/1)
 
+## 🎨 Recent design refinements
+
+A minimal-but-modern polish pass — **neumorphic depth** on content cards, **dynamic text sizing**
+to stop clipping on long names/large amounts, and **smoother spring animations** on the home
+header. The Metal shaders and wallet-card stack animations were deliberately left untouched. Full
+write-up: **[docs/DESIGN_REFINEMENTS.md](docs/DESIGN_REFINEMENTS.md)**.
+
 ## Key Technologies and Architecture
 
 This project utilizes a robust and modern stack, prioritizing performance, maintainability, and visual fidelity.

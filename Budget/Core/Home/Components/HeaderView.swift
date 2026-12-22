@@ -32,9 +32,10 @@ struct HeaderView: View {
                     Text(name)
                         .font(.system(size: progress > 0.5 ? 24 : 30, weight: .bold))
                         .foregroundStyle(DesignTokens.Colors.ink)
-                        .animation(.easeOut(duration: 0.2), value: progress > 0.5)
+                        .scalable()
+                        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: progress > 0.5)
 
-                    Spacer()
+                    Spacer(minLength: 12)
 
                     GlassCircleButton(systemImage: "viewfinder", action: onScan)
                 }
@@ -57,7 +58,8 @@ struct HeaderView: View {
                         .font(.system(size: progress > 0.5 ? 32 : 42, weight: .bold))
                         .foregroundStyle(DesignTokens.Colors.ink)
                         .monospacedDigit()
-                        .animation(.easeOut(duration: 0.2), value: progress > 0.5)
+                        .scalable()
+                        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: progress > 0.5)
 
                     // Badge - shows when expanded
                     if progress > 0.3 {
@@ -93,7 +95,7 @@ struct HeaderView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeOut(duration: 0.3), value: progress > 0.5)
+        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: progress > 0.5)
     }
 
     // MARK: - Comparison Badge
@@ -169,15 +171,17 @@ struct HeaderView: View {
                         Text(item.name)
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(item.style.text)
+                            .scalable(0.7)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 8)
 
                     // Amount
                     Text("₹\(Int(item.amount).formatted())")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(DesignTokens.Colors.ink)
                         .monospacedDigit()
+                        .scalable(0.7)
 
                     // Percentage
                     Text("\(Int(item.percentage / total * 100))%")

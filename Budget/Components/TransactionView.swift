@@ -20,7 +20,7 @@ struct TransactionView: View {
                 Text(expense.description)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(DesignTokens.Colors.ink)
-                    .lineLimit(1)
+                    .scalable(0.8)
 
                 HStack(spacing: 4) {
                     Text(expense.category.name)
@@ -39,6 +39,7 @@ struct TransactionView: View {
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(DesignTokens.Colors.ink)
                 .monospacedDigit()
+                .scalable(0.7)
         }
         .padding(.vertical, 10)
     }
