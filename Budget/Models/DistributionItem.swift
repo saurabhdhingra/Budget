@@ -2,20 +2,27 @@
 //  DistributionItem.swift
 //  Budget
 //
-//  Created by Saurabh Dhingra on 12/10/25.
+//  Category distribution data model
 //
 
 import SwiftUI
 
 struct DistributionItem: Identifiable {
     let id = UUID()
-    let category: String
-    let value: Double  // The amount for this category
-    let color: Color  // A specific color for this category
-}
+    let name: String       // Display name (category, or "Others" rollup)
+    let amount: Double     // Amount spent
+    let percentage: Double // Percentage of total
+    let category: TransactionCategory // Drives gradient + glow + text colour
 
-let expenseDistribution: [DistributionItem] = [
-    .init(category: "Groceries", value: 300, color: .purple),
-    .init(category: "Rent", value: 1200, color: .blue),
-    .init(category: "Others", value: 350, color: .orange),
-]
+    init(name: String, amount: Double, percentage: Double, category: TransactionCategory) {
+        self.name = name
+        self.amount = amount
+        self.percentage = percentage
+        self.category = category
+    }
+
+    var style: DesignTokens.CategoryStyle { category.style }
+
+    /// Flat colour convenience (gradient start).
+    var color: Color { category.color }
+}

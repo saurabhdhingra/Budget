@@ -22,6 +22,11 @@ final class InsightsViewModel: ObservableObject {
     @Published var chartData: [BarChartDataPoint] = []
     @Published var topTransactions: [Expense] = []
     @Published var wallets: [WalletModel] = []
+
+    // Computed total from chart data
+    var totalAmount: Double {
+        chartData.reduce(0) { $0 + $1.amount }
+    }
     
     private let insightsService: InsightsService
     private let walletService = WalletService.shared

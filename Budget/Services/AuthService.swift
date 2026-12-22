@@ -14,8 +14,8 @@ class AuthService: ObservableObject {
 
     @Published var isAuthenticated: Bool = false
 
-    // Base URL for your API
-    private let baseURL = "http://localhost:8080"
+    // Base URL for your API - now using centralized config
+    private var baseURL: String { APIConfig.baseURL }
 
     // Define keys for UserDefaults
     private let accessTokenKey = "accessToken"
@@ -119,6 +119,7 @@ class AuthService: ObservableObject {
 
     func login(email: String, password: String) async throws {
         let endpoint = "\(baseURL)/login"
+        print("DEBUG - Login attempt to: \(endpoint)")
         let parameters = LoginRequest(email: email, password: password)
 
         do {
@@ -126,16 +127,12 @@ class AuthService: ObservableObject {
                 endpoint: endpoint,
                 parameters: parameters
             )
+            print("DEBUG - Login successful, token received")
 
-            // Per your spec, login doesn't return expiry. We assume 24 hours.
-            let expiryInSeconds = 86400
-            saveToken(
-                token: authResponse.token,
-                expiryInSeconds: expiryInSeconds
-            )
+            saveToken(token: authResponse.token)
 
         } catch {
-            print("Login failed: \(error.localizedDescription)")
+            print("DEBUG - Login failed: \(error)")
             throw error
         }
     }
@@ -154,12 +151,7 @@ class AuthService: ObservableObject {
                 parameters: parameters
             )
 
-            // Assume 24-hour expiry for new registration
-            let expiryInSeconds = 86400
-            saveToken(
-                token: authResponse.token,
-                expiryInSeconds: expiryInSeconds
-            )
+            saveToken(token: authResponse.token)
 
         } catch {
             print("Registration failed: \(error.localizedDescription)")
@@ -229,6 +221,12 @@ class AuthService: ObservableObject {
             (200...299).contains(httpResponse.statusCode)
         else {
             let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+            // Surface the server's own message (validation details, duplicate
+            // email, wrong password) instead of a generic status string.
+            if let apiError = try? decoder.decode(APIError.self, from: data),
+               apiError.errorDescription != "Unknown API Error" {
+                throw NetworkError.apiError(apiError)
+            }
             throw AuthError.invalidResponse(statusCode: statusCode)
         }
 
@@ -251,6 +249,32 @@ class AuthService: ObservableObject {
         self.accessToken = token
         self.expiryDate = expiry
         self.isAuthenticated = true
+    }
+
+    /// Stores a token using its own `exp` claim as the expiry — the server's
+    /// auth endpoints return only the JWT, so the claim is the source of truth.
+    /// Falls back to 24h if the claim can't be read.
+    private func saveToken(token: String) {
+        let expiry = Self.jwtExpiry(of: token)
+            ?? Calendar.current.date(byAdding: .second, value: 86400, to: Date())!
+        self.accessToken = token
+        self.expiryDate = expiry
+        self.isAuthenticated = true
+    }
+
+    /// Decodes the `exp` claim from a JWT payload without verifying the signature
+    /// (verification is the server's job; the client only needs the timestamp).
+    static func jwtExpiry(of token: String) -> Date? {
+        let segments = token.split(separator: ".")
+        guard segments.count == 3 else { return nil }
+        var base64 = String(segments[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while base64.count % 4 != 0 { base64 += "=" }
+        guard let data = Data(base64Encoded: base64),
+              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let exp = payload["exp"] as? TimeInterval else { return nil }
+        return Date(timeIntervalSince1970: exp)
     }
 
     func createAuthorizedRequest<T: Encodable>(
@@ -291,6 +315,13 @@ class AuthService: ObservableObject {
     }
 
     func executeRequest<T: Decodable>(request: URLRequest) async throws -> T {
+        try await executeRequest(request: request, allowRefreshRetry: true)
+    }
+
+    private func executeRequest<T: Decodable>(
+        request: URLRequest,
+        allowRefreshRetry: Bool
+    ) async throws -> T {
         let (data, response) = try await URLSession.shared.data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -300,6 +331,16 @@ class AuthService: ObservableObject {
         let statusCode = httpResponse.statusCode
 
         guard (200...299).contains(statusCode) else {
+            // Token rejected mid-session: refresh once and retry the original
+            // request. refreshAccessToken() logs the user out if it fails.
+            if statusCode == 401, allowRefreshRetry {
+                try await refreshAccessToken()
+                var retried = request
+                if let token = accessToken {
+                    retried.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                }
+                return try await executeRequest(request: retried, allowRefreshRetry: false)
+            }
             if let apiError = try? decoder.decode(
                 APIError.self,
                 from: data
@@ -312,6 +353,11 @@ class AuthService: ObservableObject {
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
+            // Debug: Print the raw JSON to see what we're receiving
+            if let jsonString = String(data: data, encoding: .utf8) {
+                print("DEBUG - Raw JSON response: \(jsonString)")
+            }
+            print("DEBUG - Decoding error: \(error)")
             throw NetworkError.decodingFailed(error)
         }
     }

@@ -18,7 +18,10 @@ class WalletsViewModel: ObservableObject {
         errorMessage = nil
 
         do {
+            // Stable order — the backend returns rows in arbitrary DB order,
+            // which reshuffled the card stack between launches.
             self.wallets = try await walletService.fetchWallets()
+                .sorted { (Int($0.id) ?? 0) < (Int($1.id) ?? 0) }
         } catch {
             self.errorMessage = error.localizedDescription
         }

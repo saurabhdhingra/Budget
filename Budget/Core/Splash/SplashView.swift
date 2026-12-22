@@ -10,59 +10,50 @@ import SwiftUI
 
 
 struct SplashView: View {
-    private var start = Date()
-    
+    var body: some View {
+        // Use a ZStack to ensure the background covers the whole area
+        ZStack {
+            Color(.black)
+
+            VStack(spacing: 0) {
+                SinebowPane()
+
+                SinebowPane(timeOffset: 100)
+                    .rotationEffect(.degrees(180))
+            }
+
+            // Static content over the animated background — kept outside the
+            // per-frame TimelineView scope so it isn't invalidated at 120Hz
+            Text("बजट")
+                .font(.system(size: 100, weight: .heavy, design: .rounded))
+                .foregroundColor(.white.opacity(0.9))
+                .shadow(radius: 5)
+        }
+        // Ignore safe area to cover the entire device screen
+        .ignoresSafeArea()
+    }
+}
+
+// Shader leaf — scopes the .animation timeline to just this rectangle
+private struct SinebowPane: View {
+    var timeOffset: Double = 0
+    private let start = Date()
+
     var body: some View {
         TimelineView(.animation) { timeline in
-            
-            let time = start.distance(to: timeline.date)
-            
-            // Use a ZStack to ensure the background covers the whole area
-            
-            ZStack {
-                Color(.black)
-                
-                VStack(spacing: 0){
-                    Rectangle()
-                        .visualEffect{ content, proxy in
-                            content
-                                .colorEffect(ShaderLibrary.sinebow(
-                                    .float2(proxy.size),
-                                    .float(time)
-                                )
-                            )
-                        }
+            let time = start.distance(to: timeline.date) + timeOffset
 
-                        // Ensure it fills the available screen space
-                        .frame(maxWidth: .infinity, maxHeight: .infinity )
-                        .padding(.vertical, 0)
-                    
-                    Rectangle()
-                        .visualEffect{ content, proxy in
-                            content
-                                .colorEffect(ShaderLibrary.sinebow(
-                                    .float2(proxy.size),
-                                    .float(time + 100)
-                                )
-                            )
-                        }
-                        .rotationEffect(.degrees(180))
-                        // Ensure it fills the available screen space
-                        .frame(maxWidth: .infinity, maxHeight: .infinity )
-                        .padding(.vertical, 0)
+            Rectangle()
+                .visualEffect { content, proxy in
+                    content
+                        .colorEffect(ShaderLibrary.sinebow(
+                            .float2(proxy.size),
+                            .float(time)
+                        )
+                    )
                 }
-                
-                // 2. Optional: Static content placed over the animated background
-                VStack(spacing: 0) {
-                    Text("बजट")
-                        .font(.system(size: 100, weight: .heavy, design: .rounded))
-                        .foregroundColor(.white.opacity(0.9))
-                        .shadow(radius: 5)
-        
-                }
-            }
-            // 3. Ignore safe area to cover the entire device screen
-            .ignoresSafeArea()
-        } // End of TimelineView
+                // Ensure it fills the available screen space
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }

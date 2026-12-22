@@ -14,10 +14,14 @@ struct Expense: Codable, Sendable, Identifiable {
     let category: TransactionCategory
     let walletId: String
     let date: Date
+    /// Period-over-period change for Top Transactions (± delta line).
+    /// Optional — only present when the backend provides it.
+    var deltaPercent: Double?
 
     enum CodingKeys: String, CodingKey {
         case id, amount, description, category, date
         case walletId = "wallet_id"
+        case deltaPercent = "delta_percent"
     }
 }
 
@@ -47,6 +51,13 @@ struct MonthlyExpenseGroup: Codable, Sendable {
 struct ExpenseResponseData: Codable, Sendable {
     let monthlyExpenses: [MonthlyExpenseGroup]
     let currentMonthDistribution: [CategoryDistribution]
+
+    // Older servers serialize empty sets as JSON null — default to [].
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.monthlyExpenses = try container.decodeIfPresent([MonthlyExpenseGroup].self, forKey: .monthlyExpenses) ?? []
+        self.currentMonthDistribution = try container.decodeIfPresent([CategoryDistribution].self, forKey: .currentMonthDistribution) ?? []
+    }
 }
 
 
@@ -65,7 +76,7 @@ enum TransactionCategory: String, Identifiable, CaseIterable, Hashable, Codable 
     case others = "Others"
 
     var id: String { self.rawValue }
-    
+
     var name: String {
         self.rawValue
     }

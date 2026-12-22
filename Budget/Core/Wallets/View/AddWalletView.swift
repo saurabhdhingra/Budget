@@ -2,207 +2,424 @@
 //  AddWalletView.swift
 //  Budget
 //
-//  Created by Saurabh Dhingra on 13/10/25.
+//  Liquid Glass design - Add New Wallet bottom sheet
 //
 
 import SwiftUI
 
-// MARK: - 2. ADD WALLET VIEW
 struct AddWalletView: View {
     @Environment(\.dismiss) var dismiss
     @StateObject private var viewModel = AddWalletViewModel()
 
     // MARK: - Input State
     @State private var selectedType: CardType = .debit
-    @State private var walletName: String = "New Wallet"
-    @State private var initialBalance: String = "0"
+    @State private var walletName: String = ""
+    @State private var initialBalance: String = ""
     @State private var cardNumber: String = ""
     @State private var expiryDate: String = ""
+    @State private var cvv: String = ""
     @State private var bankName: String = ""
-    @State private var cardCompany: CardCompany?
+    @State private var cardCompany: CardCompany = .visa
     @State private var holderName: String = ""
-    @State private var selectedColor: Color = walletColors[0]
-    
-    // Computed property to determine if the wallet is a Card (Debit or Credit)
-    private var isCardType: Bool {
-        selectedType == .debit || selectedType == .credit
+    @State private var selectedColor: Color = DesignTokens.Colors.cardIndigo
+    @State private var selectedLeather: LeatherColor = .brown
+
+    enum LeatherColor: String, CaseIterable {
+        case black = "Black"
+        case brown = "Brown"
+
+        var color: Color {
+            switch self {
+            case .black: return DesignTokens.Colors.cashLeatherBlack
+            case .brown: return DesignTokens.Colors.cashLeatherBrown
+            }
+        }
     }
+
+    // Card color options from design spec
+    private let cardColors: [Color] = [
+        DesignTokens.Colors.cardIndigo,
+        DesignTokens.Colors.cardSlate,
+        DesignTokens.Colors.cardEmerald,
+        DesignTokens.Colors.cardRose,
+        DesignTokens.Colors.cardNavy,
+        DesignTokens.Colors.cardAmber,
+        DesignTokens.Colors.cardFuchsia,
+        DesignTokens.Colors.cardTeal
+    ]
+
+    private var isCashType: Bool { selectedType == .cash }
+    private var isCardType: Bool { selectedType == .debit || selectedType == .credit }
 
     var body: some View {
-        NavigationView {
-            VStack(spacing: 0) {
-                // MARK: Live Card Preview
-                WalletCardPreview(
-                    type: selectedType,
-                    name: walletName,
-                    number: cardNumber,
-                    expiry: expiryDate,
-                    color: selectedColor
-                )
-                .frame(height: 200)
-                .padding(.vertical, 20)
+        ZStack {
+            PlaneBackground()
 
-                // MARK: Form Inputs
-                Form {
-                    Section {
-                        Picker("Type", selection: $selectedType) {
-                            ForEach(CardType.allCases) { type in
-                                HStack {
-                                    Image(systemName: type.icon)
-                                    Text(type.rawValue)
-                                }
-                                .tag(type)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .listRowBackground(Color.clear)
-                    }
-                    
-                    Section("Wallet Name & Balance") {
-                        TextField("e.g., Travel Card, Main Cash", text: $walletName)
-                        HStack {
-                            Text("Initial Balance: ₹")
-                            TextField("0.00", text: $initialBalance)
-                                .keyboardType(.decimalPad)
-                        }
-                    }
-                    
-                    if isCardType {
-                        CardDetailsSection
-                    }
-                    
-                    ColorSelectionSection
-                    
-                    Section {
-                        if viewModel.isLoading {
-                            ProgressView()
-                                .frame(maxWidth: .infinity)
+            VStack(spacing: 0) {
+                // Header with glass buttons
+                headerView
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 20) {
+                        // Live Card Preview
+                        livePreviewCard
+                            .padding(.top, 8)
+
+                        // Type Segmented Control
+                        typeSegmentedControl
+
+                        // Wallet Details Card
+                        walletDetailsCard
+
+                        // Conditional sections based on type
+                        if isCashType {
+                            leatherSelectionCard
                         } else {
-                            Button("Save Wallet") {
-                                saveWallet()
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .disabled(!isFormValid)
+                            cardColorSelectionCard
+                            cardProviderCard
+                            cardDetailsCard
+                        }
+
+                        // Save Button
+                        saveButton
+                            .padding(.top, 8)
+                            .padding(.bottom, 40)
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.screenPadding)
+                    .padding(.top, 16)
+                }
+            }
+        }
+        .onChange(of: viewModel.isSaved) { _, isSaved in
+            if isSaved { dismiss() }
+        }
+        .alert("Error", isPresented: Binding(
+            get: { viewModel.errorMessage != nil },
+            set: { if !$0 { viewModel.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            if let error = viewModel.errorMessage {
+                Text(error)
+            }
+        }
+    }
+
+    // MARK: - Header View
+    private var headerView: some View {
+        HStack {
+            GlassActionButton(title: "Cancel") {
+                dismiss()
+            }
+
+            Spacer()
+
+            Text("Add New Wallet")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(DesignTokens.Colors.ink)
+
+            Spacer()
+
+            Button("Save") {
+                saveWallet()
+            }
+            .glassStyle(.action)
+            .disabled(!isFormValid || viewModel.isLoading)
+            .opacity(isFormValid ? 1 : 0.5)
+        }
+        .padding(.horizontal, DesignTokens.Spacing.screenPadding)
+        .padding(.vertical, 14)
+        .background {
+            ZStack {
+                Rectangle().fill(.regularMaterial)
+                DesignTokens.Colors.glassPlane
+            }
+            .ignoresSafeArea(edges: .top)
+        }
+    }
+
+    // MARK: - Live Preview Card
+    private var livePreviewCard: some View {
+        WalletCardView(wallet: previewWallet)
+        .frame(height: 188)
+        .shadow(color: .black.opacity(0.15), radius: 16, x: 0, y: 8)
+    }
+
+    private var previewWallet: WalletModel {
+        WalletModel(
+            id: "preview",
+            name: holderName.isEmpty ? (walletName.isEmpty ? "Your Name" : walletName) : holderName,
+            balance: Double(initialBalance) ?? 0,
+            type: selectedType,
+            cardNo: cardNumber.isEmpty ? nil : cardNumber,
+            expDate: expiryDate.isEmpty ? nil : expiryDate,
+            bank: bankName.isEmpty ? nil : bankName,
+            company: isCardType ? cardCompany : nil,
+            color: isCashType ? selectedLeather.color : selectedColor
+        )
+    }
+
+    // MARK: - Type Segmented Control (Glass)
+    private var typeSegmentedControl: some View {
+        HStack(spacing: 0) {
+            ForEach(CardType.allCases, id: \.self) { type in
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        selectedType = type
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: type.icon)
+                            .font(.system(size: 14, weight: .medium))
+                        Text(type == .cash ? "Cash" : (type == .debit ? "Debit" : "Credit"))
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(selectedType == type ? DesignTokens.Colors.ink : DesignTokens.Colors.ink2)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background {
+                        if selectedType == type {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(DesignTokens.Colors.segThumb)
+                                .shadow(color: .black.opacity(0.08), radius: 2, x: 0, y: 1)
                         }
                     }
-                    .listRowBackground(isFormValid ? Color.blue : Color.gray.opacity(0.5))
-                    .foregroundColor(.white)
                 }
+                .buttonStyle(.plain)
             }
-            .navigationTitle("Add New Wallet")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-            }
-            .onChange(of: viewModel.isSaved) { isSaved in
-                if isSaved {
-                    dismiss()
-                }
-            }
-            .alert("Error", isPresented: Binding(
-                get: { viewModel.errorMessage != nil },
-                set: { if !$0 { viewModel.errorMessage = nil } }
-            )) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                if let error = viewModel.errorMessage {
-                    Text(error)
+        }
+        .padding(4)
+        .background {
+            RoundedRectangle(cornerRadius: DesignTokens.Radii.segment, style: .continuous)
+                .fill(.ultraThinMaterial)
+            RoundedRectangle(cornerRadius: DesignTokens.Radii.segment, style: .continuous)
+                .fill(DesignTokens.Colors.segTrack)
+        }
+    }
+
+    // MARK: - Wallet Details Card
+    private var walletDetailsCard: some View {
+        FormCard(title: "Wallet details") {
+            VStack(spacing: 0) {
+                FormLabeledField(
+                    label: "Wallet Name",
+                    placeholder: "e.g., Travel Card, Main Cash",
+                    text: $walletName
+                )
+
+                if isCashType {
+                    Divider().background(DesignTokens.Colors.divider)
+
+                    FormLabeledField(
+                        label: "Initial Balance",
+                        placeholder: "0.00",
+                        text: $initialBalance,
+                        prefix: "₹",
+                        keyboardType: .decimalPad
+                    )
                 }
             }
         }
     }
-    
-    // MARK: - Conditional Card Details Section
-    @ViewBuilder
-    private var CardDetailsSection: some View {
-        Section("Card Details") {
-            TextField("Holder Name", text: $holderName)
-            TextField("Card Number", text: $cardNumber)
-                .keyboardType(.numberPad)
-            TextField("Expiry Date (MM/YY)", text: $expiryDate)
-                .keyboardType(.numbersAndPunctuation)
-        }
-        
-        Section("Issuing Details") {
-            TextField("Bank Name", text: $bankName)
-            CompanySelection()
-        }
-    }
-    
-    // MARK: - Color Selection Section
-    @ViewBuilder
-    private var ColorSelectionSection: some View {
-        Section("Card Color") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 10) {
-                ForEach(walletColors, id: \.self) { color in
+
+    // MARK: - Leather Selection (Cash only)
+    private var leatherSelectionCard: some View {
+        FormCard(title: "Wallet leather") {
+            HStack(spacing: 16) {
+                ForEach(LeatherColor.allCases, id: \.self) { leather in
                     Button {
-                        selectedColor = color
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            selectedLeather = leather
+                        }
                     } label: {
-                        Circle()
+                        VStack(spacing: 8) {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(leather.color)
+                                .frame(width: 56, height: 56)
+                                .overlay {
+                                    if selectedLeather == leather {
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .strokeBorder(DesignTokens.Colors.accent, lineWidth: 2.5)
+                                    }
+                                }
+                                .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
+
+                            Text(leather.rawValue)
+                                .font(DesignTokens.Typography.label)
+                                .foregroundStyle(selectedLeather == leather ? DesignTokens.Colors.ink : DesignTokens.Colors.ink2)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    // MARK: - Card Color Selection (Debit/Credit only)
+    private var cardColorSelectionCard: some View {
+        FormCard(title: "Card colour") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+                ForEach(cardColors, id: \.self) { color in
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            selectedColor = color
+                        }
+                    } label: {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(color)
-                            .frame(width: 40, height: 40)
-                            .overlay(
-                                selectedColor == color ?
-                                    Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.white)
-                                    .font(.title3)
-                                : nil
-                            )
-                    }
-                }
-            }
-            .padding(.vertical, 5)
-        }
-    }
-    
-    @ViewBuilder
-    private func CompanySelection() -> some View {
-        Section("Card Company") {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 20) {
-                ForEach(CardCompany.allCases, id: \.self) { company in
-                    Button {
-                        cardCompany = company
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(company.icon)
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(width: 30, height: 30)
-                            
-                            Text(company.rawValue)
-                                .font(.caption)
-                                .fontWeight(cardCompany == company ? .bold : .regular)
-                        }
-                        .padding(8)
-                        .background(cardCompany == company ? Color.blue.opacity(0.1) : Color.clear)
-                        .cornerRadius(8)
+                            .frame(height: 44)
+                            .overlay {
+                                if selectedColor == color {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(.white, lineWidth: 2.5)
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.vertical, 5)
+            .padding(.vertical, 4)
         }
     }
-    
-    // MARK: - Validation and Save Logic
+
+    // MARK: - Card Provider Selection (Debit/Credit only)
+    private var cardProviderCard: some View {
+        FormCard(title: "Card provider") {
+            HStack(spacing: 12) {
+                ForEach(CardCompany.allCases, id: \.self) { company in
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            cardCompany = company
+                        }
+                    } label: {
+                        VStack(spacing: 6) {
+                            // White chips so the full-colour marks read in both themes
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(.white)
+                                .frame(width: 60, height: 48)
+                                .overlay {
+                                    ProviderIcon(company: company)
+                                }
+                                .overlay {
+                                    if cardCompany == company {
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .strokeBorder(DesignTokens.Colors.accent, lineWidth: 2)
+                                    }
+                                }
+
+                            Text(company.rawValue)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(cardCompany == company ? DesignTokens.Colors.accent : DesignTokens.Colors.ink2)
+                                .lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    // MARK: - Card Details (Debit/Credit only)
+    private var cardDetailsCard: some View {
+        FormCard(title: "Card details") {
+            VStack(spacing: 0) {
+                FormLabeledField(
+                    label: "Bank Name",
+                    placeholder: "e.g., HDFC, ICICI",
+                    text: $bankName
+                )
+
+                Divider().background(DesignTokens.Colors.divider)
+
+                FormLabeledField(
+                    label: "Holder Name",
+                    placeholder: "Name on card",
+                    text: $holderName
+                )
+
+                Divider().background(DesignTokens.Colors.divider)
+
+                FormLabeledField(
+                    label: "Card Number",
+                    placeholder: "•••• •••• •••• ••••",
+                    text: $cardNumber,
+                    keyboardType: .numberPad
+                )
+
+                Divider().background(DesignTokens.Colors.divider)
+
+                HStack(spacing: 16) {
+                    FormLabeledField(
+                        label: "Expiry",
+                        placeholder: "MM/YY",
+                        text: $expiryDate,
+                        keyboardType: .numbersAndPunctuation
+                    )
+
+                    Divider()
+                        .frame(height: 44)
+                        .background(DesignTokens.Colors.divider)
+
+                    FormLabeledField(
+                        label: "CVV",
+                        placeholder: "•••",
+                        text: $cvv,
+                        keyboardType: .numberPad,
+                        isSecure: true
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: - Save Button
+    private var saveButton: some View {
+        Button {
+            saveWallet()
+        } label: {
+            HStack {
+                if viewModel.isLoading {
+                    ProgressView()
+                        .tint(.white)
+                } else {
+                    Text("Add Wallet")
+                        .font(.system(size: 17, weight: .semibold))
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background {
+                RoundedRectangle(cornerRadius: DesignTokens.Radii.button, style: .continuous)
+                    .fill(isFormValid ? AnyShapeStyle(DesignTokens.Gradients.accent) : AnyShapeStyle(DesignTokens.Colors.ink3))
+            }
+            .shadow(color: isFormValid ? DesignTokens.Shadows.accentButton.color : .clear, radius: 12, x: 0, y: 6)
+        }
+        .disabled(!isFormValid || viewModel.isLoading)
+    }
+
+    // MARK: - Validation
     private var isFormValid: Bool {
         if walletName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return false
         }
-        if selectedType == .cash {
+        if isCashType {
             return true
         }
         return !cardNumber.isEmpty && !expiryDate.isEmpty && !bankName.isEmpty && !holderName.isEmpty
     }
 
+    // MARK: - Save Logic
     private func saveWallet() {
         let balance = Double(initialBalance) ?? 0.0
-        
+
         Task {
             await viewModel.saveWallet(
                 name: walletName,
@@ -212,79 +429,107 @@ struct AddWalletView: View {
                 expDate: isCardType ? expiryDate : nil,
                 bank: isCardType ? bankName : nil,
                 company: isCardType ? cardCompany : nil,
-                color: selectedColor
+                color: isCashType ? selectedLeather.color : selectedColor
             )
         }
     }
 }
 
-// MARK: - 3. LIVE CARD PREVIEW COMPONENT
-struct WalletCardPreview: View {
-    var type: CardType
-    var name: String
-    var number: String
-    var expiry: String
-    var color: Color
+// MARK: - Form Card Container
+struct FormCard<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
 
     var body: some View {
-        VStack {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(color.gradient)
-                .frame(width: 300, height: 180)
-                .overlay(
-                    VStack(alignment: .leading) {
-                        // Card Type / Icon
-                        HStack {
-                            Text(type.rawValue)
-                                .font(.headline)
-                                .fontWeight(.bold)
-                            Spacer()
-                            Image(systemName: type.icon)
-                                .font(.title2)
-                        }
-                        .padding(.bottom, 20)
-                        
-                        // Card Number (Only for cards)
-                        if type != .cash {
-                            Text(number.isEmpty ? "•••• •••• •••• ••••" : number)
-                                .font(.title3)
-                                .fontWeight(.medium)
-                                .padding(.bottom, 10)
-                        } else {
-                            Spacer()
-                        }
-                        
-                        // Holder Name / Expiry
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Name:")
-                                    .font(.caption2)
-                                Text(name.isEmpty ? "Wallet Name" : name)
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
-                            }
-                            Spacer()
-                            
-                            if type != .cash {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Expires:")
-                                        .font(.caption2)
-                                    Text(expiry.isEmpty ? "MM/YY" : expiry)
-                                        .font(.subheadline)
-                                        .fontWeight(.semibold)
-                                }
-                            }
-                        }
-                    }
-                    .foregroundColor(.white)
-                    .padding(20)
-                )
-                .shadow(radius: 5)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(DesignTokens.Typography.subheading)
+                .foregroundStyle(DesignTokens.Colors.ink)
+                .padding(.leading, 4)
+
+            VStack(spacing: 0) {
+                content
+            }
+            .padding(16)
+            .glassCard()
         }
     }
 }
 
-let walletColors: [Color] = [
-    .purple, .blue, .teal, .green, .orange,
-    .red, .pink, .indigo, .mint, .brown
-]
+// MARK: - Form Labeled Field (label-value pair layout)
+struct FormLabeledField: View {
+    let label: String
+    let placeholder: String
+    @Binding var text: String
+    var prefix: String? = nil
+    var keyboardType: UIKeyboardType = .default
+    var isSecure: Bool = false
+
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(DesignTokens.Typography.body)
+                .foregroundStyle(DesignTokens.Colors.ink)
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                if let prefix = prefix {
+                    Text(prefix)
+                        .font(DesignTokens.Typography.body)
+                        .foregroundStyle(DesignTokens.Colors.ink2)
+                }
+
+                if isSecure {
+                    SecureField(placeholder, text: $text)
+                        .font(DesignTokens.Typography.body)
+                        .foregroundStyle(DesignTokens.Colors.ink)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(keyboardType)
+                } else {
+                    TextField(placeholder, text: $text)
+                        .font(DesignTokens.Typography.body)
+                        .foregroundStyle(DesignTokens.Colors.ink)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(keyboardType)
+                }
+            }
+            .frame(maxWidth: 180)
+        }
+        .padding(.vertical, 12)
+    }
+}
+
+// MARK: - Provider Icon (official marks, full colour on white chips)
+struct ProviderIcon: View {
+    let company: CardCompany
+
+    private var logoHeight: CGFloat {
+        switch company {
+        case .visa: 14
+        case .mastercard: 24
+        case .rupay: 14
+        case .amex: 30
+        }
+    }
+
+    var body: some View {
+        Image("provider-\(assetName)")
+            .resizable()
+            .scaledToFit()
+            .frame(height: logoHeight)
+    }
+
+    private var assetName: String {
+        switch company {
+        case .visa: "visa"
+        case .mastercard: "mastercard"
+        case .rupay: "rupay"
+        case .amex: "amex"
+        }
+    }
+}
+
+#Preview {
+    AddWalletView()
+}

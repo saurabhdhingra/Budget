@@ -1,5 +1,5 @@
 //
-//  DistributionItem.swift
+//  PillDistributionView.swift
 //  Budget
 //
 //  Created by Saurabh Dhingra on 11/10/25.
@@ -15,13 +15,13 @@ struct PillDistributionView: View {
 
     // Calculated properties
     private var totalValue: Double {
-        data.reduce(0) { $0 + $1.value }
+        data.reduce(into: 0) { $0 + $1.amount }
     }
 
     private var percentages: [String: Double] {
         guard totalValue > 0 else { return [:] }
-        return data.reduce(into: [:]) { result, item in
-            result[item.category] = (item.value / totalValue) * 100
+        return data.reduce(into: [String: Double]()) { result, item in
+            result[item.name] = (item.amount / totalValue) * 100
         }
     }
 
@@ -38,11 +38,11 @@ struct PillDistributionView: View {
             } else {
                 // MARK: - Pill Chart
                 GeometryReader { geometry in
-                    HStack(spacing: 2) { 
+                    HStack(spacing: 2) {
                         ForEach(data) { item in
                             let width =
-                                geometry.size.width * (item.value / totalValue)
-    
+                                geometry.size.width * (item.amount / totalValue)
+
                             if width > 0 {
                                 RoundedRectangle(cornerRadius: 20)  // Pill shape
                                     .fill(item.color)
@@ -54,23 +54,22 @@ struct PillDistributionView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 20))
                 }
                 .frame(height: 40)
-                
+
                 // MARK: - Legend / Distribution List
                 if showList {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(data.sorted(by: { $0.category < $1.category })) {
-                            item in  // Sort for consistent order
+                        ForEach(data.sorted(by: { $0.name < $1.name })) { item in
                             HStack {
                                 Circle()
                                     .fill(item.color)
                                     .frame(width: 12, height: 12)
-    
-                                Text(item.category)
-    
+
+                                Text(item.name)
+
                                 Spacer()
-    
+
                                 Text(
-                                    "\(percentages[item.category]?.formatted(.number.precision(.fractionLength(1))) ?? "0.0")%"
+                                    "\(percentages[item.name]?.formatted(.number.precision(.fractionLength(1))) ?? "0.0")%"
                                 )
                                 .font(.subheadline.bold())
                                 .foregroundColor(.secondary)
@@ -80,6 +79,6 @@ struct PillDistributionView: View {
                 }
             }
         }
-        
+
     }
 }
